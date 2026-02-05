@@ -48,62 +48,83 @@ update_boxes();
 
 
 
-/* Code to convert an image into ascii art */
+/* ----- Code to convert an image into ascii art ----- */
 
-const imageInput = document.getElementById("imageInput");
-const canvas = document.getElementById("canvas");
-const ctx = canvas.getContext("2d");
-const asciiOutput = document.getElementById("asciiOutput");
-const asciiChar ="@#$%*+;:,. ";
+const imageInput = document.getElementById("imageInput"); //where the user selects the image to upload
+const canvas = document.getElementById("canvas"); //get the canvas where the image will be displayed
+const ctx = canvas.getContext("2d"); //gets drawing tools - ctx is a 'paintbrush'
+const asciiOutput = document.getElementById("asciiOutput"); //get the div where the image will be displayed
+const asciiChar ="@#$%*+;:,. "; //ascii characters ordered from darkest to lightest
 
-imageInput.addEventListener("change", handleImage);
+imageInput.addEventListener("change", handleImage); //when image is selected run the function
 
 function handleImage(event){
-    const img = new Image();
-    img.src = URL.createObjectURL(event.target.files[0]);
+    const img = new Image(); //new image object
+    img.src = URL.createObjectURL(event.target.files[0]); //loads the image and stores as a temporary URL
 
+    //only run the code once an image is uploaded...
     img.onload = () => {
 
+        //scale the image
         const maxWidth = 150;
-        let scale = 1;
+        const maxHeight = 120;
+        let scale = 1; // start as 1 (100%)
+        let scaleH = 1;
 
+        //if the image is too wide shrink it proportionally
+        //if image is 600px wide -> scale = maxWidth/600 = 0.25
         if (img.width > maxWidth) {
             scale = maxWidth / img.width;
         }
+        if(img.height > maxHeight){
+            scaleH = maxHeight / img.height;
+        }
 
+        //calculate new scaled dimensions
         const width = Math.floor(img.width * scale);
-        const height = Math.floor(img.height * scale);
+        const height = Math.floor(img.height * scaleH);
 
-        // REAL canvas size
+        // REAL canvas size -> resized from calculations above
         canvas.width = width;
         canvas.height = height;
 
-        ctx.drawImage(img, 0, 0, width, height);
+        ctx.drawImage(img, 0, 0, width, height); //draw the image onto the canvas. Start at xy, 00 coords. Go to width and height
 
-        const imageData = ctx.getImageData(0, 0, width, height);
-        const data = imageData.data;
 
-        let ascii = "";
+        //THIS IS WHERE THE ASCII CONVERSION OF THE PIXELS HAPPENS
+        const imageData = ctx.getImageData(0, 0, width, height); //get all the pixels from the canvas
+        const data = imageData.data; //this is an array holding all the pixels [r,g,b,a, r,g,b,a, r,g,b,a ...]
 
+        let ascii = ""; //where the ascii will be built line by line
+
+        //scan the image row by row(y) and pixel by pixel(x)
         for (let y = 0; y < height; y++) {
             for (let x = 0; x < width; x++) {
 
-                const index = (y * width + x) * 4;
+                const index = (y * width + x) * 4; //get the pixels RGBA values
+                // extract the RGB values of a pixel (between 0-255)
                 const r = data[index];
                 const g = data[index + 1];
                 const b = data[index + 2];
 
-                const brightness = 0.2126*r + 0.7152*g + 0.0722*b;
-
+                //convert colour to brightness. Green matters the most, blue least. 
+                const brightness = 0.2126*r + 0.7152*g + 0.0722*b; 
+                /*Each pixel is a brightness value
+                1. brightness / 255 -> number from 0-1
+                2. multiply by the number of ASCII characters
+                3. round down
+                Dark pixel = index near 0 -> @
+                Bright pixel = index near end -> space
+                */
                 const charIndex = Math.floor(
                     (brightness / 255) * (asciiChar.length - 1)
                 );
 
                 ascii += asciiChar[charIndex];
             }
-            ascii += "\n";
+            ascii += "\n"; //add char to the string
         }
 
-        asciiOutput.textContent = ascii;
+        asciiOutput.textContent = ascii; //display the ascii art
     };
 }
